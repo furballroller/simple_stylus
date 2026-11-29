@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "circuit_diagram") (type "KiCad") (uri "${KIPRJMOD}/circuit_diagram.kicad_sym") (options "") (descr ""))
+)
