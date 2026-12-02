@@ -7,7 +7,6 @@ Screenshots of your project’s:
 Full 3D assembly
 PCB
 Schematic or wiring diagram
-3D render (optional)
 Anything else you’d like (e.g. a poster, banner or pinout diagram)
 For a build submission, also:
 Link your demo video
@@ -27,6 +26,11 @@ Then Fallen was announced; a new hackathon from Hack Club, funding any project, 
 And here I am now, with only a little more than a week until the due date, and I’m SO CLOSE to making it, yet so far… anyway, this project gave me insight into the mechanical aspect of engineering, sharpening my CAD skills and teaching me about ball bearings, which I feel will really give me a head-start in Mechatronics at university.
 
 
-overview
+overview (what it is and how to use)
 
-this project is a serial linkage with a magnetic rotary sensor at each joint. it has 6dof, and 5 are tracked (roll of the pen is ignored.)
+this project aims to be an alternative to digital drawing tablets, using a serial linkage to track a stylus’ position and orientation. A magnetic rotary sensor at each joint allows the an ESP32 S3 microcontroller in a devkit to calculate the stylus’ movement. it has 6dof, and 5 are tracked (roll of the pen is ignored). the maths and communication is done on an ESP32 S3 microcontroller devkit.
+
+to use it, you anchor the device to a table or other stationary object, with a clamp on the base, then plug the device into any PC supporting styluses over HID, using the ESP32 devkit’s usbc port. you then calibrate by holding the stylus tip to the top left of the desired surface and pressing the onboard button, then holding the tip to the bottom right extremity of the surface and pressing the button again. turning the onboard potentiometer adjusts the stylus’s sensitivity (how close the pen needs to be to the surface to count as in contact). the operation is guided by the devkit’s onboard rgb led, blinking white after calibrating the first corner, to ask for an extremity, and blending from red to purple to indicate sensitivity level as the pot is adjusted.
+
+
+it is constructed from 3d printed parts as a prototype only
