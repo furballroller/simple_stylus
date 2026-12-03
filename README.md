@@ -45,8 +45,8 @@ The FreeCAD file
 I used this project as a way to improve my CAD skills, and I don't have much experience in FreeCAD, so my file organisation leaves much to be desired. There's a whole bunch of BaseFeatures hidden; ignore these. The good stuff is in the three Part Containers:
 
 
--  parametric_sections contains the initial parametric constructions I made for each part of the arm, which I made in parts.
--  assembly_mockup has SimpleCopy bits of each construction in parametric_sections, transformed and merged together, to show the assembly of the arm, minus the metal parts.
+- parametric_sections contains the initial parametric constructions I made for each part of the arm, which I made in parts.
+- assembly_mockup has SimpleCopy bits of each construction in parametric_sections, transformed and merged together, to show the assembly of the arm, minus the metal parts.
   - It's my fault that the parametric model for the base is instead in the assembly_mockup container, just because at the time I wanted to design that last.
   - The SimpleCopy technique means the parts are no longer parametric from this point; changes to variables in Var will only change parametric_sections, not anything else.
 - final_parts is a container of each of the parts fused in assembly_mockup, SimpleCopy-ed again, and meant for export. Some minor changes are also made here, mostly little slots and bits that stick out to hold zip ties. The parts here retain some form of positional structure, but the parts' positions have fallen into disarray. That's why I kept the assembly_mockup for your reference.
