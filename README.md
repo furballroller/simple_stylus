@@ -39,6 +39,9 @@ it is constructed from 3d printed parts as a prototype only
 The FreeCAD file
 
 
+<img width="242" height="305" alt="FreeCAD_directory_guide" src="https://github.com/user-attachments/assets/f9a9d876-c382-414b-81d6-62ea5013ec42" />
+
+
 I used this project as a way to improve my CAD skills, and I don't have much experience in FreeCAD, so my file organisation leaves much to be desired. There's a whole bunch of BaseFeatures hidden; ignore these. The good stuff is in the three Part Containers:
 
 
@@ -47,6 +50,9 @@ I used this project as a way to improve my CAD skills, and I don't have much exp
   - It's my fault that the parametric model for the base is instead in the assembly_mockup container, just because at the time I wanted to design that last.
   - The SimpleCopy technique means the parts are no longer parametric from this point; changes to variables in Var will only change parametric_sections, not anything else.
 - final_parts is a container of each of the parts fused in assembly_mockup, SimpleCopy-ed again, and meant for export. Some minor changes are also made here, mostly little slots and bits that stick out to hold zip ties. The parts here retain some form of positional structure, but the parts' positions have fallen into disarray. That's why I kept the assembly_mockup for your reference.
+
+
+An important note: I used a 0.2mm clearance for my friction fit parts, and even 0.3mm for sliding parts, which is apparently only good for older, hard-to-callibrate printers. My Ender 3 V2 Neo printed these parts loose, so everything wobbles a bit. It would take a long time to update the parts, and I will look into doing this in the future. Luckily, most of the design still works, thanks to the clamping screw design that secures collars to D-shaft rods. For now, if I come across any unacceptable slop, I will use tape and superglue to touch up wobble where necessary in my prototype.
 
 
 The firmware
