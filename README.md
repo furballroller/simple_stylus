@@ -13,6 +13,8 @@ Link your demo video
 Add images of the final product
 
 add step files and more -->
+<img width="1280" height="960" alt="main Large" src="https://github.com/user-attachments/assets/e03648af-b2ab-4fd2-91bc-46aed338de0f" />
+
 
 ## backstory
 
@@ -30,6 +32,10 @@ And here I am now, with only a little more than a week until the due date, and I
 
 This project aims to be an interesting new alternative to digital drawing tablets, granting users the freedom to choose any surface to draw on. It uses a serial linkage to track a stylus’ position and orientation. The stylus is detachable and so customisable. Any 6mm shaft can be a stylus! A magnetic rotary sensor at each joint allows the an ESP32 S3 microcontroller to calculate the stylus’ position at any given time. The mechanism has 6dof, allowing free movement of the user's hand. It is programmed in the Arduino framework, using the AS5600 library by Rob Tillaart to read sensors and the Geometry and BasicLinearAlgebra libraries by Tom Stewart to perform calculations. 
 
+<img width="3024" height="4032" alt="IMG_4425" src="https://github.com/user-attachments/assets/5f662118-86f3-4d5a-954b-5481d0b4e5dc" />
+
+
+NOT WORKING YET
 
 To use it:
 
@@ -67,5 +73,5 @@ An important note: I used a 0.2mm clearance for my friction fit parts, and even 
 
 ## Firmware
 
-I used PlatformIO, which is basically a better way to code using the Arduino framework through VSCode. The language is the same, and the main file is in []. Required libraries are stored in [].
+I used PlatformIO, which is basically a better way to code using the Arduino framework through VSCode. The language is the same, and the main file is in firmware/src/main.cpp. It works the same as an .ino file, you just need to rename the extension. Required libraries are either listed in firmware/platformio.ini, at the bottom, or located in firmware/lib.
 
