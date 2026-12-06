@@ -106,7 +106,12 @@ public:
 
 
 
-
+// wrong way correction matrix 
+ Matrix<3,3> correction={
+    -1,0,0,
+    0,-1,0,
+    0,0,1
+  };
 
 
 
@@ -128,7 +133,7 @@ public:
 // store as Geometry Pose? One Piece Reference??
 
 
-//USBHIDStylus stylus;
+USBHIDStylus stylus;
 
 // variables: miscelaneous
 #define aspect_ratio (16.0/10.0)
@@ -156,7 +161,10 @@ Matrix<3,3> noRot = {
 };
 
 //default calibration_data; will get stored one in Setup
-CalibrationData calibration_data;
+CalibrationData calibration_data = {
+  1.0f/160.0f,1.0f/100.0f,Pose(Rotation(noRot),Translation(320,150,0))
+};
+//TEMPORARY, NO UPDATES YET
 
 Pose arm[5] = {
   Pose(Rotation(noRot), Translation(0,0,109.84)),  // base
@@ -184,7 +192,7 @@ void updateAngles() {
     Wire.end();
     Wire.begin(sda[i],scl);
     if (as5600.detectMagnet()!=true) {
-      Serial << "magnet not connected: " << i << "/n";
+      Serial0 << "magnet not connected: " << i << "/n";
     }
 
     if (i==0) {
@@ -193,7 +201,7 @@ void updateAngles() {
       Wire.end();
       Wire.begin(sda[1],scl);
       if (as5600.detectMagnet()!=true) {
-      Serial << "magnet not connected: " << i << "/n";
+      Serial0 << "magnet not connected: " << i << "/n";
       }
 
       arm[i].R = EulerAngles((2*PI*as5600.readAngle()/4096)-angle_offset[1],0,anglezero).to_rotation_matrix();
@@ -218,12 +226,20 @@ std::array<float,3> positionPlusPressure() {
   Pose relative_pse = calibration_data.plane_pose.inverse()*arm[0]*arm[1]*arm[2]*arm[3]*arm[4];
   Translation screen_pos = relative_pse.p;
 
+  // correction matrix
+  screen_pos = correction*screen_pos;
 
-  Serial << "Translation: " << screen_pos << "\n"; 
+  Serial0 << "Translation: " << screen_pos << "\n"; 
+
+
+  Serial0 << "\n" << calibration_data.x_scale << "x scale\n";
+  Serial0 << calibration_data.y_scale << "y scale\n";
+
+
 
 
   // out of bounds
-  if (screen_pos(0)<0 || screen_pos(0)>1/calibration_data.x_scale || screen_pos(1)>0 || screen_pos(1)<-1/calibration_data.y_scale) {
+  if (screen_pos(0)<0 || screen_pos(0)>1/calibration_data.x_scale || screen_pos(1)<0 || screen_pos(1)>1/calibration_data.y_scale) {
     return {-1,-1,0};
   }
   // too high
@@ -356,26 +372,21 @@ void send(std::array<float,3> pos_and_pres) {
   float pressure = pos_and_pres[2];  // also 0~1
 
   if (x_ratio ==-1) {
-    Serial << "out of range";
-    // stylus.sendReport(pressure>0,false,false,0,0,0);
+    Serial0 << "out of range";
+    stylus.sendReport(pressure>0,false,false,0,0,0);
     //out of range
     return;
   }
-  Serial << int(x_ratio*32767.0) << "," << int(y_ratio*32767.0) << "," << int(pressure*4095.0);
-  // stylus.sendReport(pressure>0,false,true,int(x_ratio*32767.0),int(y_ratio*32767.0),int(pressure*4095.0));
+  Serial0 << int(x_ratio*32767.0) << "," << int(y_ratio*32767.0) << "," << int(pressure*4095.0);
+  stylus.sendReport(pressure>0,false,true,int(x_ratio*32767.0),int(y_ratio*32767.0),int(pressure*4095.0));
 }
 
 
-void setup()
-{
-  calibration_data.plane_pose = Pose(Rotation(noRot),Translation(0,0,0));
-
-
-
-  // HID.begin();
-  // USB.begin();
+void setup() {
+  HID.begin();
+  USB.begin();
   Wire.begin(sda[0],scl);  // initialise to sensor 0
-  Serial.begin(115200);
+  Serial0.begin(115200);
   as5600.begin();
   as5600.setDirection(AS5600_CLOCK_WISE);
 
@@ -385,16 +396,17 @@ void setup()
   current_pot = analogRead(POT_PIN);
   max_distance = current_pot/4095.0*sensitivity;
 
-  preferences.begin("simple_stylus",false);
-  if (preferences.getBytesLength("cal_data")==sizeof(CalibrationData)) {
-    preferences.getBytes("cal_data",&calibration_data,sizeof(CalibrationData));
-  }
-  preferences.end();
+
+  // WORKS BUT IS BAD FOR TESTING
+  // preferences.begin("simple_stylus",false);
+  // if (preferences.getBytesLength("cal_data")==sizeof(CalibrationData)) {
+  //   preferences.getBytes("cal_data",&calibration_data,sizeof(CalibrationData));
+  // }
+  // preferences.end();
 }
 
 void loop()
 {
-  Serial.println("hi");
   updateAngles();
   send(positionPlusPressure());
 
