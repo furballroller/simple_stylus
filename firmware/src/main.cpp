@@ -162,9 +162,9 @@ Matrix<3,3> noRot = {
 
 //default calibration_data; will get stored one in Setup
 CalibrationData calibration_data = {
-  1.0f/160.0f,1.0f/100.0f,Pose(Rotation(noRot),Translation(320,150,0))
+  1.0f/160.0f,1.0f/100.0f,Pose(Rotation(noRot),Translation(320,150,30))
 };
-//TEMPORARY, NO UPDATES YET
+//TEMPORARY, AS THERE ARE NO UPDATES YET
 
 Pose arm[5] = {
   Pose(Rotation(noRot), Translation(0,0,109.84)),  // base
@@ -437,6 +437,6 @@ void loop()
   //   max_distance = sensitivity*current_pot/4095.0;
   // }
 
-  delay(100);
+  delay(10);
 
 }
