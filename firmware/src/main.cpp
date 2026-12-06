@@ -128,7 +128,7 @@ public:
 // store as Geometry Pose? One Piece Reference??
 
 
-USBHIDStylus stylus;
+//USBHIDStylus stylus;
 
 // variables: miscelaneous
 #define aspect_ratio (16.0/10.0)
@@ -189,25 +189,25 @@ void updateAngles() {
 
     if (i==0) {
       // sensor 0 and 1 at the same time also affects arm (1) so it does arm[i]; around z-axis
-      float anglezero = (2*PI*as5600.readAngle()/4096)+angle_offset[i];
+      float anglezero = (2*PI*as5600.readAngle()/4096)-angle_offset[i];
       Wire.end();
       Wire.begin(sda[1],scl);
       if (as5600.detectMagnet()!=true) {
       Serial << "magnet not connected: " << i << "/n";
       }
 
-      arm[i].R = EulerAngles((2*PI*as5600.readAngle()/4096)+angle_offset[1],0,anglezero).to_rotation_matrix();
+      arm[i].R = EulerAngles((2*PI*as5600.readAngle()/4096)-angle_offset[1],0,anglezero).to_rotation_matrix();
       // rotating base actually changes direction of arm, finger rotation shouldn't change
     }
     // for everything else, kinda have to rotate the prev joint (i-1)
     else if (i==1) {}
     else if (i==4) {
       // rotate finger around y-axis, keeping original rotation
-      arm[i-1].R = EulerAngles(0,(2*PI*as5600.readAngle()/4096)+angle_offset[i],0).to_rotation_matrix();
+      arm[i-1].R = EulerAngles(0,(2*PI*as5600.readAngle()/4096)-angle_offset[i],0).to_rotation_matrix();
     }
     else {
       // rotate anything else around x-axis
-      arm[i-1].R = EulerAngles((2*PI*as5600.readAngle()/4096)+angle_offset[i],0,0).to_rotation_matrix();
+      arm[i-1].R = EulerAngles((2*PI*as5600.readAngle()/4096)-angle_offset[i],0,0).to_rotation_matrix();
     }
   }
 }
@@ -356,12 +356,13 @@ void send(std::array<float,3> pos_and_pres) {
   float pressure = pos_and_pres[2];  // also 0~1
 
   if (x_ratio ==-1) {
-    stylus.sendReport(pressure>0,false,false,0,0,0);
+    Serial << "out of range";
+    // stylus.sendReport(pressure>0,false,false,0,0,0);
     //out of range
     return;
   }
-
-  stylus.sendReport(pressure>0,false,true,int(x_ratio*32767.0),int(y_ratio*32767.0),int(pressure*4095.0));
+  Serial << int(x_ratio*32767.0) << "," << int(y_ratio*32767.0) << "," << int(pressure*4095.0);
+  // stylus.sendReport(pressure>0,false,true,int(x_ratio*32767.0),int(y_ratio*32767.0),int(pressure*4095.0));
 }
 
 
@@ -371,8 +372,8 @@ void setup()
 
 
 
-  HID.begin();
-  USB.begin();
+  // HID.begin();
+  // USB.begin();
   Wire.begin(sda[0],scl);  // initialise to sensor 0
   Serial.begin(115200);
   as5600.begin();
@@ -393,12 +394,13 @@ void setup()
 
 void loop()
 {
+  Serial.println("hi");
   updateAngles();
   send(positionPlusPressure());
 
-  if (digitalRead(BUTTON_PIN)==LOW) {
-    calibrate();
-  }
+  // if (digitalRead(BUTTON_PIN)==LOW) {
+  //   calibrate();
+  // }
 
   // adjusting sensitivity
   // if (abs(analogRead(POT_PIN)-current_pot)>2) {
@@ -423,6 +425,6 @@ void loop()
   //   max_distance = sensitivity*current_pot/4095.0;
   // }
 
-  delay(10);
+  delay(100);
 
 }
