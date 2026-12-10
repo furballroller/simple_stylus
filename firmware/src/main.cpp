@@ -141,13 +141,16 @@ USBHIDStylus stylus;
 #define scl 16
 const int sda[5] = {15,7,6,5,4};  // by index, bottom-up
 float angles[5];  // the angles read by sensor
-#define BUTTON_PIN 2
-#define POT_PIN 39
-#define sensitivity 4  // maximum max_distance (in arbitrary units mm)
+#define BUTTON_PIN 41
+#define POT_PIN 1
+#define POT_GRANULARITY 2  // out of 4096 states, minimum change in pot state required before pausing for adjustment
+#define MAX_PRESSURE_DIST 12  // maximum max_distance adjustable by pot (in arbitrary units mm)
+
 #ifndef RGB_BUILTIN
-  #define RGB_BUILTIN 48 //38
+  #define RGB_BUILTIN 48 // or 38?
 #endif
-#define BRIGHTNESS 64  // out of 255
+#define BUTTON_BRIGHTNESS 32  // max LED brightness when blinking, out of 255
+#define POT_BRIGHTNESS 64  // max LED brightness when dimming, out of 255
 int current_pot;
 float max_distance;
 // angle offset per sensor, not per link:
@@ -160,7 +163,8 @@ Matrix<3,3> noRot = {
   0,0,1
 };
 
-//default calibration_data; will get stored one in Setup
+// default calibration_data, with flat work surface 16cm by 10cm, off to the left of arm
+// if nothing is stored, won't be found in Setup and this will be it
 CalibrationData calibration_data = {
   1.0f/160.0f,1.0f/100.0f,Pose(Rotation(noRot),Translation(320,150,30))
 };
@@ -220,36 +224,33 @@ void updateAngles() {
   }
 }
 
-/// return {x,y,pressure}, where x and y are 0~1 and pressure is z scaled by max_distance
+/// return {x,y,pressure}, where each value is 0~1 and pressure is how far from max_distance the stylus tip is
 std::array<float,3> positionPlusPressure() {
-  //relative_pse is Pose relative to screen
+  //relative_pse is Pose of stylus tip relative to screen; the axes are aligned to the screen, with origin=top_left and +z_direction=screen_normal_to_user
   Pose relative_pse = calibration_data.plane_pose.inverse()*arm[0]*arm[1]*arm[2]*arm[3]*arm[4];
-  Translation screen_pos = relative_pse.p;
+  Translation relative_pos = relative_pse.p;
 
-  // correction matrix
-  screen_pos = correction*screen_pos;
+  // correction matrix (make the x and y axes negative, just because of the sensors' positions)
+  relative_pos = correction*relative_pos;
 
-  Serial0 << "Translation: " << screen_pos << "\n"; 
-
-
-  Serial0 << "\n" << calibration_data.x_scale << "x scale\n";
-  Serial0 << calibration_data.y_scale << "y scale\n";
-
-
+  // debug info
+  Serial0 << "Translation: " << relative_pos << "\n"; 
+  Serial0 << "\nx scale: " << calibration_data.x_scale << "\n";
+  Serial0 << "y scale: " << calibration_data.y_scale << "\n";
 
 
   // out of bounds
-  if (screen_pos(0)<0 || screen_pos(0)>1/calibration_data.x_scale || screen_pos(1)<0 || screen_pos(1)>1/calibration_data.y_scale) {
-    return {-1,-1,0};
+  if (relative_pos(0)<0 || relative_pos(0)>1/calibration_data.x_scale || relative_pos(1)<0 || relative_pos(1)>1/calibration_data.y_scale) {
+    return {-1,-1,0};  // error code where x-scale=-1
   }
   // too high
-  else if (screen_pos(2) > max_distance) {
-    std::array<float,3> out={screen_pos(0)*calibration_data.x_scale,screen_pos(1)*calibration_data.y_scale,0};
+  else if (relative_pos(2) > max_distance) {
+    std::array<float,3> out={relative_pos(0)*calibration_data.x_scale,relative_pos(1)*calibration_data.y_scale,0};
     return out;
   }
   // in range
   else {
-    std::array<float,3> out={screen_pos(0)*calibration_data.x_scale,screen_pos(1)*calibration_data.y_scale,(max_distance-screen_pos(2))/max_distance};
+    std::array<float,3> out={relative_pos(0)*calibration_data.x_scale,relative_pos(1)*calibration_data.y_scale,(max_distance-relative_pos(2))/max_distance};
     //pressure currently increases linearly, 0~1
     return out;
   }
@@ -265,7 +266,7 @@ void wait(int r,int g,int b) {
 
     for (int i=0; i<10; i++) {
       delay(50);
-      if (digitalRead(BUTTON_PIN)==LOW) {
+      if (digitalRead(BUTTON_PIN)==HIGH) {
         pressed = true;
         break;
       }
@@ -279,7 +280,7 @@ void wait(int r,int g,int b) {
 
     for (int i=0; i<10; i++) {
       delay(50);
-      if (digitalRead(BUTTON_PIN)==LOW) {
+      if (digitalRead(BUTTON_PIN)==HIGH) {
         pressed=true;
         break;
       }
@@ -291,26 +292,30 @@ void wait(int r,int g,int b) {
 }
 
 
-/// calibration sequence to paper by 3 points
+/// calibration sequence to paper by 3 points; stores the data in preferences: simple_stylus/cal_data, as a CallibrationData struct
 void calibrate() {
+  // updateAngles() has already been called in loop()
+  // button has just been pressed, so collect the current net Pose as top left
   Pose top_left = arm[0]*arm[1]*arm[2]*arm[3]*arm[4];
   
-  wait(32,0,0);  // red blinking
+  wait(BUTTON_BRIGHTNESS,0,0);  // red blinking until next press
 
-  updateAngles();
-  Pose extremity = arm[0]*arm[1]*arm[2]*arm[3]*arm[4];
+  updateAngles();  // update to new net Pose
+  // collect this Pose
+  Pose bottom_right = arm[0]*arm[1]*arm[2]*arm[3]*arm[4];
 
-  wait(0,32,0);  // green blinking
+  wait(0,BUTTON_BRIGHTNESS,0);  // green blinking
 
+  // same thing again
   updateAngles();
   Pose other_point = arm[0]*arm[1]*arm[2]*arm[3]*arm[4];
 
 
-  neopixelWrite(RGB_BUILTIN,0,0,32);  // blue held while calculating
+  neopixelWrite(RGB_BUILTIN,0,0,BUTTON_BRIGHTNESS);  // blue held while calculating
   // calculate the plane_pose and update in preferences
   // get new origin pose, something like the normal intersectng the plane at top_left
   Translation v1 = other_point.p - top_left.p;
-  Translation v2 = other_point.p - extremity.p;
+  Translation v2 = other_point.p - bottom_right.p;
   Translation normal = crossProduct(v1,v2);
   //up or down? should always point towards the origin, maybe test by moving along normal, if closer then good, else use negative
   Translation toward_centre = -top_left.p;
@@ -320,52 +325,57 @@ void calibrate() {
     normal = -normal;
   }
 
-  // just need the rotation matrix! the position is just top_left
-  // normal is the new z axis, so the third column is the unit vector of normal
+  // to return screen_pose, the position is just top_left. Rotation matrix is found below:
+  // am using the fact that first column is unit vector of new x-axis, second is unit vector of new y-axis, and third is unit vector of new z-axis
+  // normal is the new z-axis, so the third column is the unit vector of normal
   Translation z_ax = normal/Norm(normal);  // unit vector
-  // assuming aspect ratio, can use easy trig on diagonal vectorto find length and direction of the other two edges
+  // assuming aspect ratio, can use easy trig on diagonal vector to find direction of the other two edges
+  // I have a diagram...
+  Translation diagonal = bottom_right.p - top_left.p;
+
+  // finding x-axis unit vector: rotating from diagonal by angle given by trig (in diagram)
+  float rotation_angle = PI/2 - atan(aspect_ratio);
   //Rodrigues' rotation formula?? maths from AI
-  float angle = PI/2 - atan(aspect_ratio);
-  AngularVelocity axis_angle = z_ax * angle;  // for some reason it's plane's normal with magnitude=angle
-  Rotation R = exp(axis_angle);
-  Translation diagonal = extremity.p - top_left.p;
-  Translation x_ax = R * diagonal;
-  x_ax = x_ax/Norm(x_ax);
+  AngularVelocity axis_angle = z_ax * rotation_angle;  // for some reason we need this vector with direction=rotation_axis=plane_normal and magnitude=angle
+  Rotation R = exp(axis_angle);  // idk... and voila, we have the rotation object!
+  Translation x_ax = R * diagonal;  // x-axis has direction of the diagonal rotated by this rotation
+  x_ax = x_ax/Norm(x_ax);  // we want unit vector
 
-  // same thing but from x_ax to y_ax by 90 degrees
-  angle = PI/2;
-  axis_angle = z_ax * angle;
+  // finding y-axis unit vector: same thing, but rotating from x-axis by +90 degrees (anticlockwise just cause of maths convention, will flip with correction matrix in positionPlusAngle to HID convention -y-axis)
+  rotation_angle = PI/2;
+  axis_angle = z_ax * rotation_angle;  // same thing
   R = exp(axis_angle);  // what does this do :,(
-  Translation y_ax = R * (x_ax);
-  y_ax=-y_ax/Norm(y_ax);  // going down, not up
+  Translation y_ax = R * (x_ax);  // yay!
 
-  //finally:
-  Matrix<3,3> rotation = (x_ax)||(y_ax)||(z_ax); 
-  Rotation Rf = rotation;
-  
-  //get ready to return the plane_pose: plane origin relative to origin
+  //finally, construct the plane_pose:
+  Matrix<3,3> rotation = (x_ax)||(y_ax)||(z_ax);  // the three columns from before
+  Rotation Rf = rotation;  // maybe don't need this line
   Pose plane_pose(Rf,top_left.p);  // origin is at top left, HID convention
-  //return scaling of plane as well, proportion of screen moved per unit mm
-  float x_scale = 1/(Norm(diagonal) * sin(atan(aspect_ratio)));
-  float y_scale = x_scale*aspect_ratio;  // y is shorter, so moves more per mm
+
+  //also want scaling of plane as well, with units "proportion of screen moved per unit mm"
+  float x_scale = 1/(Norm(diagonal) * sin(atan(aspect_ratio)));  // refer to diagram from before...
+  float y_scale = x_scale*aspect_ratio;  // using aspect ratio for it's intended purpose lol; I'm assuming this is correct since y dimension is shorter, so moves more per mm and so has higher scale
   
-  // store and return all in a struct
+  // put everything in a CallibrationData struct
   CalibrationData out;
   out.x_scale = x_scale;
   out.y_scale = y_scale;
   out.plane_pose = plane_pose;
 
+  // store in preferences!
   preferences.begin("simple_stylus",false);
   preferences.putBytes("cal_data", &out, sizeof(CalibrationData));
   preferences.end();
 
+  // add some delay for effect, then turn off LED once done
   delay(500);
   neopixelWrite(RGB_BUILTIN,0,0,0);
 
   return;
 }
 
-
+/// @brief send position and pressure over HID
+/// @param pos_and_pres x_ratio, y_ratio, and pressure, wrapped in a float array
 void send(std::array<float,3> pos_and_pres) {
   float x_ratio = pos_and_pres[0];
   float y_ratio = pos_and_pres[1];
@@ -394,48 +404,52 @@ void setup() {
   pinMode(POT_PIN,INPUT);
 
   current_pot = analogRead(POT_PIN);
-  max_distance = current_pot/4095.0*sensitivity;
+  max_distance = current_pot/4095.0*MAX_PRESSURE_DIST;
 
 
-  // WORKS BUT IS BAD FOR TESTING
-  // preferences.begin("simple_stylus",false);
-  // if (preferences.getBytesLength("cal_data")==sizeof(CalibrationData)) {
-  //   preferences.getBytes("cal_data",&calibration_data,sizeof(CalibrationData));
-  // }
-  // preferences.end();
+  // NEW CODE HEREEEE
+  // grabs calibration_data from preferences; if not there, will be default defined above
+  preferences.begin("simple_stylus",false);
+  if (preferences.getBytesLength("cal_data")==sizeof(CalibrationData)) {
+    preferences.getBytes("cal_data",&calibration_data,sizeof(CalibrationData));
+  }
+  preferences.end();
 }
 
 void loop()
 {
-  updateAngles();
-  send(positionPlusPressure());
+  updateAngles();  // get current sensor data every tick
+  send(positionPlusPressure());  // send the current position over HID
 
-  // if (digitalRead(BUTTON_PIN)==LOW) {
-  //   calibrate();
-  // }
+  // check for button press every tick; initiate surface calibration sequence if detected
+  if (digitalRead(BUTTON_PIN)==HIGH) {
+    calibrate();
+  }
 
-  // adjusting sensitivity
-  // if (abs(analogRead(POT_PIN)-current_pot)>2) {
-  //   while (true) {
-  //     bool cont=false;
-  //     neopixelWrite(RGB_BUILTIN,current_pot/4095.0*BRIGHTNESS,0,0);
-  //     for(int i=0;i<10;i++) {
-  //       if (abs(analogRead(POT_PIN)-current_pot)>2) {
-  //         cont=true;
-  //         break;  // immediately reset the waiting and updating
-  //       }
-  //       delay(100);  // check every 1/10s, timeout 1s
-  //     }
+  // check for pot adjustment every tick; pause operations for MAX_PRESSURE_DIST adjustment if detected
+  int new_pot = analogRead(POT_PIN);
+  if (abs(new_pot-current_pot)>POT_GRANULARITY) {
+    while (true) {
+      bool cont=false;
+      current_pot=new_pot;  // update the official pot value, (out of 4095?)
+      neopixelWrite(RGB_BUILTIN,current_pot/4095.0*POT_BRIGHTNESS,0,0);
+      for(int i=0;i<10;i++) {
+        if (abs(analogRead(POT_PIN)-current_pot)>POT_GRANULARITY) {
+          cont=true;
+          break;  // immediately reset the waiting and updating
+        }
+        delay(100);  // check every 1/10s, timeout 1s
+      }
 
-  //     if (cont==true) {
-  //       continue;  // updates led and resets the waiting, will keep listening for another 1s
-  //     }
-  //     else {
-  //       break;  //stops waiting
-  //     }
-  //   }
-  //   max_distance = sensitivity*current_pot/4095.0;
-  // }
+      if (cont==true) {
+        continue;  // updates led and resets the waiting, will keep listening for another 1s
+      }
+      else {
+        break;  //stops waiting sequence after 1s (10 100ms checks)
+      }
+    }
+    max_distance = MAX_PRESSURE_DIST*current_pot/4095.0;
+  }
 
   delay(10);
 
