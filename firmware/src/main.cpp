@@ -151,7 +151,17 @@ float angles[5];  // the angles read by sensor
 int current_pot;
 float max_distance;
 // angle offset per sensor, not per link:
-float angle_offset[5]={1.53298085966835,	2.20144196318218,	3.1322842309125,	6.25933247406899,	1.58766784289751};  // radians; NEED TO CALIBRATE THIS LATER, HARDCODED HERE
+
+
+  // 266.84 deg | Magnet: OK
+  // Sensor 2 (SDA 7): Angle = 177.36 deg | Magnet: OK
+  // Sensor 3 (SDA 6): Angle = 203.55 deg | Magnet: OK
+  // Sensor 4 (SDA 5): Angle = 0.79 deg | Magnet: OK
+  // Sensor 5 (SDA 4): Angle = 85.52 deg | Magnet: OK
+
+
+
+float angle_offset[5]={266.84/180*PI,	177.36/180*PI,	203.55/180*PI,	0.79/180*PI, 85.52/180*PI};  // radians; NEED TO CALIBRATE THIS LATER, HARDCODED HERE
 
 // variables: poses  (translations are linked in setup loop)
 Matrix<3,3> noRot = {
@@ -162,7 +172,7 @@ Matrix<3,3> noRot = {
 
 //default calibration_data; will get stored one in Setup
 CalibrationData calibration_data = {
-  1.0f/160.0f,1.0f/100.0f,Pose(Rotation(noRot),Translation(320,150,30))
+  1.0f/160.0f,1.0f/100.0f,Pose(Rotation(noRot),Translation(-50,250,180))
 };
 //TEMPORARY, AS THERE ARE NO UPDATES YET
 
@@ -440,3 +450,70 @@ void loop()
   delay(10);
 
 }
+
+
+
+
+
+// // TESTING CODE
+
+
+// #include <Wire.h>
+// #include <AS5600.h> // Rob Tillaart's AS5600 library
+
+// // Pin configuration
+// const int SHARED_SCL_PIN = 16; 
+// const int SDA_PINS[] = {15,7,6,5,4}; // Add or remove SDA pins as needed
+// const int NUM_SENSORS = sizeof(SDA_PINS) / sizeof(SDA_PINS[0]);
+
+// AS5600 sensor; // Uses default &Wire
+
+// void setup() {
+//   Serial.begin(115200);
+//   while (!Serial);
+//   Serial.println("Starting Multi-AS5600 Test...");
+// }
+
+// void loop() {
+//   Serial.println("------------------------------------");
+  
+//   for (int i = 0; i < NUM_SENSORS; i++) {
+//     // Re-initialize Wire with the current sensor's SDA and the shared SCL
+//     Wire.end(); 
+//     Wire.begin(SDA_PINS[i], SHARED_SCL_PIN);
+//     sensor.begin();
+
+//     Serial.print("Sensor ");
+//     Serial.print(i + 1);
+//     Serial.print(" (SDA ");
+//     Serial.print(SDA_PINS[i]);
+//     Serial.print("): ");
+
+//     if (!sensor.isConnected()) {
+//       Serial.println("NOT CONNECTED");
+//       continue;
+//     }
+
+//     // Read angle in degrees
+//     float angle = sensor.readAngle() * AS5600_RAW_TO_DEGREES;
+
+//     // Check magnet status
+//     String magnetStatus;
+//     if (!sensor.magnetDetected()) {
+//       magnetStatus = "NO MAGNET";
+//     } else if (sensor.magnetTooWeak()) {
+//       magnetStatus = "TOO WEAK (Move closer)";
+//     } else if (sensor.magnetTooStrong()) {
+//       magnetStatus = "TOO STRONG (Move further)";
+//     } else {
+//       magnetStatus = "OK";
+//     }
+
+//     Serial.print("Angle = ");
+//     Serial.print(angle, 2);
+//     Serial.print(" deg | Magnet: ");
+//     Serial.println(magnetStatus);
+//   }
+
+//   delay(2000); // Wait 2 seconds before next scan
+// }
